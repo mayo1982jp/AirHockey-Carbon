@@ -104,7 +104,7 @@ h1{font-size:clamp(24px,6vw,34px);letter-spacing:2px;color:#fff;text-shadow:0 0 
       2Pタッチ: 縦画面は下半分=P1 / 上半分=P2、横画面は左半分=P1 / 右半分=P2<br>
       キーボード: 矢印キー=P1 / WASD=P2<br>
       2対2: 各チーム2マレット（左右レーン担当）。タッチは触れた象限のマレット、キーボードはチーム両マレット、1Pマウスは左右レーンを切り替えて操作<br>
-      追加パック「半分で+1」: どちらかのチームが先取点の半分（7点なら4点・10点なら5点）に達すると、次のラリーからパックが1個増えます
+      追加パック「半分で+1」: どちらかのチームが先取点の半分（7点なら4点・10点なら5点）に達すると、次のラリーからパックが1個増えます。パックが2個のとき、1個がゴールしてももう1個は止まらずプレーが続行します（ゴールしたパックは消え、次のラリーで戻ります）
     </div>
   </div>
 </div>
@@ -1429,7 +1429,14 @@ function Xg(o = 0) {
   ahSyncSettings();
 }
 function B_(o = 0) {
-  (Xg(o), (ku.style.display = "none"), (Uu = 2.4), (Fg = 4), Bn("countdown"));
+  (
+    Xg(o),
+    (ku.style.display = "none"),
+    (Ig = 0),
+    (Uu = 2.4),
+    (Fg = 4),
+    Bn("countdown")
+  );
 }
 function $u(o = st, e = ki, opts) {
   if (o && typeof o === "object") {
@@ -1474,18 +1481,36 @@ function u_(o, scoredPuck) {
   scoredPuck = scoredPuck || S;
   tt[o]++;
   var puckAdded = ahCheckExtraPuck(o, !1);
-  (Vg(), Bn("goal"), TR(), (Pg = 0.3), (Ig = 1.6), (Fa = 0.45), (qg = 0.55));
+  // パックが2個以上あるとき、1個がゴールしても残りのパックでプレーを続ける。
+  // ただしこのゴールで先取点に達した場合は試合終了へ進むため、通常どおり止める。
+  var others = ahActivePucks().filter((p) => p !== scoredPuck),
+    keepPlaying =
+      others.length > 0 && tt[0] < Ia && tt[1] < Ia;
+  if (keepPlaying) {
+    // スコア表示・フラッシュ・音は出すが、ゴール状態やスローモーションにはしない。
+    // Ig はバナー表示時間としてだけ使い（U_ 参照）、残りのパックは止めずに動き続ける。
+    (Vg(), TR(), (Ig = 1.2), (Fa = 0.45), (qg = 0.55));
+    // 得点したパックだけを外す（次のラリーで再配置）。
+    // 他のパックの位置・速度には触れない。
+    ((scoredPuck.vx = 0),
+      (scoredPuck.vz = 0),
+      (scoredPuck.active = !1));
+    if (scoredPuck.mesh) scoredPuck.mesh.visible = !1;
+    if (scoredPuck.light) scoredPuck.light.visible = !1;
+  } else {
+    (Vg(), Bn("goal"), TR(), (Pg = 0.3), (Ig = 1.6), (Fa = 0.45), (qg = 0.55));
+    // 全パックを止め、得点したパックだけ見た目を消す（次のラリーで再配置）
+    for (let p of ahPucks) {
+      ((p.vx = 0), (p.vz = 0));
+      if (p === scoredPuck) {
+        if (p.mesh) p.mesh.visible = !1;
+        if (p.light) p.light.visible = !1;
+      }
+    }
+  }
   let e = o === 0 ? -le / 2 : le / 2,
     t = o === 0 ? 61695 : 16722902;
   En(scoredPuck.x, e, t, 70, 15);
-  // 全パックを止め、得点したパックだけ見た目を消す（次のラリーで再配置）
-  for (let p of ahPucks) {
-    ((p.vx = 0), (p.vz = 0));
-    if (p === scoredPuck) {
-      if (p.mesh) p.mesh.visible = !1;
-      if (p.light) p.light.visible = !1;
-    }
-  }
   ((C_ = o === 0 ? -2 : 2),
     (_g.style.background =
       o === 0
@@ -1824,8 +1849,10 @@ function cpuMove(m, o) {
   return cfg.maxSpd;
 }
 function ahCpuControl(m, o) {
-  // 1対1・パック1個のときは従来AI（IR）をそのまま使う
-  if (ahFormat === 1 && m === $[1] && ahActivePucks().length === 1)
+  // 1対1で「唯一のアクティブパックが従来パックS」のときだけ従来AI（IR）を使う。
+  // パック2個時にSがゴールして外れた場合、残ったもう1個を追うようcpuMoveへ切り替える。
+  var act = ahActivePucks();
+  if (ahFormat === 1 && m === $[1] && act.length === 1 && act[0] === S)
     return IR(o);
   return cpuMove(m, o);
 }
@@ -2346,9 +2373,15 @@ function U_(o) {
         setTimeout(() => {
           Se === "play" && (Lr.textContent = "");
         }, 380));
-  } else
-    Se === "goal" &&
-      ((Ig -= e), Ig <= 0 && (tt[0] >= Ia || tt[1] >= Ia ? F_() : B_(C_)));
+  } else if (Se === "goal") {
+    Ig -= e;
+    Ig <= 0 && (tt[0] >= Ia || tt[1] >= Ia ? F_() : B_(C_));
+  } else if (Se === "play" && Ig > 0) {
+    // パック2個のうち1個がゴールしたときはプレーを止めない。
+    // Ig はこの場合バナーの表示時間としてだけ数え、切れたらバナーを消す。
+    Ig -= e;
+    Ig <= 0 && (ku.style.display = "none");
+  }
   let t = e;
   if (
     (Pg > 0 && ((Pg -= e), (t *= 0.25)),
