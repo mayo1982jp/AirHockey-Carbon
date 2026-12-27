@@ -907,36 +907,18 @@ function Dr(o, e, t, s, i) {
   );
   (r.position.set(t, vg + 0.02, s), Be.add(r));
 }
-Dr(Bt, le + Bt * 2, -Me / 2 - Bt / 2, 0, 61695);
-Dr(Bt, le + Bt * 2, Me / 2 + Bt / 2, 0, 61695);
+// 長い側壁は中央で左右のチーム色に分ける（横画面で右側＝マゼンタ、左側＝シアン）
+var halfLen = le / 2 + Bt,
+  halfOff = halfLen / 2;
+for (let o of [-Me / 2 - Bt / 2, Me / 2 + Bt / 2]) {
+  Dr(Bt, halfLen, o, -halfOff, 16722902);
+  Dr(Bt, halfLen, o, halfOff, 61695);
+}
 Dr(Hi, Bt, -Me / 2 + Hi / 2, le / 2 + Bt / 2, 61695);
 Dr(Hi, Bt, Me / 2 - Hi / 2, le / 2 + Bt / 2, 61695);
 Dr(Hi, Bt, -Me / 2 + Hi / 2, -le / 2 - Bt / 2, 16722902);
 Dr(Hi, Bt, Me / 2 - Hi / 2, -le / 2 - Bt / 2, 16722902);
-function w_(o, e) {
-  let t = new ms(),
-    s = new $t({
-      color: e,
-      emissive: e,
-      emissiveIntensity: 1.8,
-      roughness: 0.2,
-    }),
-    i = new be(new Ut(Rn + 0.2, 0.12, 0.18), s);
-  i.position.set(0, 0.62, o * (le / 2 + 0.12));
-  let n = new be(new Ut(0.14, 0.65, 0.18), s);
-  n.position.set(-Rn / 2, 0.32, o * (le / 2 + 0.12));
-  let r = n.clone();
-  r.position.x = Rn / 2;
-  let a = new be(new Ut(Rn, 0.03, 0.08), s);
-  return (
-    a.position.set(0, 0.02, o * (le / 2)),
-    t.add(i, n, r, a),
-    Be.add(t),
-    t
-  );
-}
-w_(1, 61695);
-w_(-1, 16722902);
+// ゴール口は枠・横棒を設けず壁無しの開口にする
 var S_ = LOW ? 80 : 140,
   Pu = new Float32Array(S_ * 3);
 for (let o = 0; o < S_; o++)
